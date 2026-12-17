@@ -123,11 +123,33 @@ describe('MultiSig Endpoint Handlers', () => {
         title: 'MultiSig Proposal',
         status: 'pending',
       };
-      mockDb.query.mockResolvedValueOnce([mockRequest]);
+      const approvals = [{ signer_address: validStellarAddress, approved_at: '2026-01-01' }];
+      mockDb.query.mockResolvedValueOnce([mockRequest]).mockResolvedValueOnce(approvals);
 
       const res = await request(app).get(`/api/v1/multisig/requests/${validRequestID}`);
       expect(res.status).toBe(200);
-      expect(res.body.data).toEqual(mockRequest);
+      expect(res.body.data).toEqual({ ...mockRequest, approvals });
+    });
+  });
+
+  // Every write requires a signed-in co-signer. The authorization rules
+  // themselves (roles, signatures, thresholds) are covered against a real
+  // database in multisig.authorization.integration.test.ts.
+  describe('writes require authentication', () => {
+    it.each([
+      `/api/v1/multisig/community/${validUUID}`,
+      '/api/v1/multisig/propose',
+      `/api/v1/multisig/requests/${validRequestID}/approve`,
+      `/api/v1/multisig/requests/${validRequestID}/reject`,
+      `/api/v1/multisig/requests/${validRequestID}/execute`,
+      `/api/v1/multisig/${validRequestID}/sign`,
+      `/api/v1/multisig/${validRequestID}/reject`,
+      `/api/v1/multisig/${validRequestID}/execute`,
+    ])('POST %s returns 401 without a session and touches no data', async (path) => {
+      const res = await request(app).post(path).send({ signed_xdr: 'AAAA', reason: 'x' });
+      expect(res.status).toBe(401);
+      expect(mockDb.query).not.toHaveBeenCalled();
+      expect(mockDb.transaction).not.toHaveBeenCalled();
     });
   });
 });
