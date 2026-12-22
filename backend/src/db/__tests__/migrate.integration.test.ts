@@ -265,6 +265,7 @@ describeIf('Migration integration', () => {
       'api_keys',
       'audit_log',
       'communities',
+      'community_invites',
       'community_settings',
       'compliance_transfers',
       'idempotency_keys',
